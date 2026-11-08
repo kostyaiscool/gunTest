@@ -6,7 +6,7 @@ import pygame as pg
 from engine import Scene, register_scene
 from game.entities.coin import Coin
 from game.entities.player import Player
-from game.entities.weapon import Weapon
+from game.entities.weapon import Bow, b_arrows
 
 
 @register_scene("gameplay")
@@ -19,7 +19,7 @@ class GameplayScene(Scene):
         super().__init__(app)
         self.bounds = app.screen_rect
         self.player = Player(self.assets.image("player.png", (48, 48)), self.bounds.center, speed=360)
-        self.weapon = Weapon(self.assets.image("bow.png", (48, 48)), self.player)
+        self.weapon = Bow(self.assets.image("bow.png", (48, 48)), self.player)
         self.coins = [Coin(self.random_point()) for _ in range(self.COINS)]
         self.score = 0
         self.hud_font = self.assets.font(28)
@@ -49,6 +49,7 @@ class GameplayScene(Scene):
     def update(self, dt: float) -> None:
         self.player.update(dt, self.input.vector(), self.bounds)
         self.weapon.update()
+        b_arrows.update(10)
         for coin in self.coins:
             coin.update(dt)
             if self.player.rect.colliderect(coin.rect):
@@ -63,6 +64,7 @@ class GameplayScene(Scene):
         self.player.draw(surface)
         self.weapon.draw(surface)
         self.draw_hud(surface)
+        b_arrows.draw()
 
     def draw_hud(self, surface: pg.Surface) -> None:
         score = self.hud_font.render(self.tr("hud.score", score=self.score), True, (240, 240, 250))
