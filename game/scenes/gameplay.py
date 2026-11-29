@@ -1,11 +1,13 @@
 """Пример игровой сцены: собирайте монетки. Замените своей игрой."""
 import random
+from typing import TYPE_CHECKING
 
 import pygame as pg
 
 from engine import Scene, register_scene
 from game.entities.coin import Coin
 from game.entities.player import Player
+from game.entities.wall import GameMap
 from game.entities.weapon import Bow, b_arrows
 
 
@@ -18,12 +20,17 @@ class GameplayScene(Scene):
     def __init__(self, app):
         super().__init__(app)
         self.bounds = app.screen_rect
-        self.player = Player(self.assets.image("player.png", (48, 48)), self.bounds.center, speed=360)
-        self.weapon = Bow(self.assets.image("bow.png", (48, 48)), self.player)
-        self.coins = [Coin(self.random_point()) for _ in range(self.COINS)]
+        self.map = GameMap()
+        self.player = Player(self.assets.image("player.png", (48, 48)), self.bounds.center, 360, self.map)
+        arrow_image = self.assets.image("arrow.png", (50, 100))
+        self.weapon = Bow(self.assets.image("bow.png", (48, 48)), self.player, arrow_image)
+        self.coins = [Coin(self.random_point(), self.assets.image("arrow.png", (50, 100))) for _ in range(self.COINS)]
         self.score = 0
         self.hud_font = self.assets.font(28)
         self.hint_font = self.assets.font(20)
+        self.ammo_c = 10
+        self.camera_x = 1
+        self.camera_y = 1
 
     def random_point(self) -> tuple[int, int]:
         margin = 40
@@ -45,17 +52,34 @@ class GameplayScene(Scene):
         focus_lost = self.PAUSE_ON_FOCUS_LOST and event.type == pg.WINDOWFOCUSLOST
         if self.input.matches(event, "pause") or focus_lost:
             self.manager.push("pause")
+        if event.type == pg.MOUSEBUTTONDOWN and event.button == 1:
+            if self.ammo_c > 0:
+                self.weapon.shoot()
+                self.ammo_c -= 1
 
     def update(self, dt: float) -> None:
         self.player.update(dt, self.input.vector(), self.bounds)
         self.weapon.update()
-        b_arrows.update(10)
+        b_arrows.update(10, self.bounds)
+        self.map.update(self.camera_x, self.camera_y)
+
         for coin in self.coins:
             coin.update(dt)
+
             if self.player.rect.colliderect(coin.rect):
-                self.score += 1
-                coin.pos.update(self.random_point())
+                random_point = self.random_point()
+                print(random_point)
+                self.ammo_c += 1
+                coin.pos = random_point
                 self.audio.play_sound("coin.wav")
+        # collisions = pg.sprite.spritecollide(
+        #     self.player,
+        #     self.coins,
+        #     True
+        # )
+        #
+        # if collisions:
+        #     self.ammo_c += 1
 
     def draw(self, surface: pg.Surface) -> None:
         surface.fill(self.BACKGROUND)
@@ -63,11 +87,13 @@ class GameplayScene(Scene):
             coin.draw(surface)
         self.player.draw(surface)
         self.weapon.draw(surface)
+        self.map.draw(surface)
+        b_arrows.draw(surface)
         self.draw_hud(surface)
-        b_arrows.draw()
+
 
     def draw_hud(self, surface: pg.Surface) -> None:
-        score = self.hud_font.render(self.tr("hud.score", score=self.score), True, (240, 240, 250))
+        score = self.hud_font.render(self.tr("hud.score", score=self.ammo_c), True, (240, 240, 250))
         surface.blit(score, score.get_rect(topright=(self.bounds.right - 20, 16)))
         hint = self.hint_font.render(self.tr("hud.hint"), True, (130, 135, 155))
         surface.blit(hint, hint.get_rect(midbottom=(self.bounds.centerx, self.bounds.bottom - 12)))

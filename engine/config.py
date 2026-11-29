@@ -32,8 +32,8 @@ class Config:
     title: str = "Pygame Game"
     # Логическое разрешение. Игра всегда рисует в этом размере, а окно/полный
     # экран масштабируется автоматически (pygame.SCALED) с сохранением пропорций.
-    width: int = 1280
-    height: int = 720
+    width: int = 720
+    height: int = 680
     fps: int = 60
     vsync: bool = True
     resizable: bool = True
