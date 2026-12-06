@@ -36,6 +36,12 @@ class GameMap:
         self.all_sprites = pg.sprite.Group()
         self.walls = pg.sprite.Group()
         self.create_map()
+        self.rect = pg.Rect(
+            160,
+            64,
+            1520,
+            752
+        )
 
     def create_map(self):
         SCALE = 2

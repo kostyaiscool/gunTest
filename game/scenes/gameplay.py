@@ -5,6 +5,8 @@ from typing import TYPE_CHECKING
 import pygame as pg
 
 from engine import Scene, register_scene
+from game import config
+from game.entities.camera import Camera
 from game.entities.coin import Coin
 from game.entities.player import Player
 from game.entities.wall import GameMap
@@ -21,7 +23,9 @@ class GameplayScene(Scene):
         super().__init__(app)
         self.bounds = app.screen_rect
         self.map = GameMap()
-        self.player = Player(self.assets.image("player.png", (48, 48)), self.bounds.center, 360, self.map)
+        self.camera = Camera(self.bounds, self.map.rect)
+        # self.player = Player(self.assets.image("player.png", (48, 48)), self.bounds.center, 360, self.map)
+        self.player = Player(self.assets.image("player.png", (48, 48)), self.map.rect.center, 360, self.map)
         arrow_image = self.assets.image("arrow.png", (50, 100))
         self.weapon = Bow(self.assets.image("bow.png", (48, 48)), self.player, arrow_image)
         self.coins = [Coin(self.random_point(), self.assets.image("arrow.png", (50, 100))) for _ in range(self.COINS)]
@@ -58,19 +62,19 @@ class GameplayScene(Scene):
                 self.ammo_c -= 1
 
     def update(self, dt: float) -> None:
-        self.player.update(dt, self.input.vector(), self.bounds)
+        self.player.update(dt, self.input.vector(), self.map.rect)
+        self.camera.update(self.player.rect)
         self.weapon.update()
         b_arrows.update(10, self.bounds)
         self.map.update(self.camera_x, self.camera_y)
 
         for coin in self.coins:
-            coin.update(dt)
-
             if self.player.rect.colliderect(coin.rect):
                 random_point = self.random_point()
                 print(random_point)
                 self.ammo_c += 1
                 coin.pos = random_point
+                coin.update(random_point)
                 self.audio.play_sound("coin.wav")
         # collisions = pg.sprite.spritecollide(
         #     self.player,
@@ -86,6 +90,7 @@ class GameplayScene(Scene):
         for coin in self.coins:
             coin.draw(surface)
         self.player.draw(surface)
+        self.camera.apply(self.player.rect)
         self.weapon.draw(surface)
         self.map.draw(surface)
         b_arrows.draw(surface)
