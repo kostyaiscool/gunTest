@@ -27,7 +27,7 @@ class GameplayScene(Scene):
         # self.player = Player(self.assets.image("player.png", (48, 48)), self.bounds.center, 360, self.map)
         self.player = Player(self.assets.image("player.png", (48, 48)), self.map.rect.center, 360, self.map)
         arrow_image = self.assets.image("arrow.png", (50, 100))
-        self.weapon = Bow(self.assets.image("bow.png", (48, 48)), self.player, arrow_image)
+        self.weapon = Bow(self.assets.image("bow.png", (48, 48)), self.player, arrow_image, self.map)
         self.coins = [Coin(self.random_point(), self.assets.image("arrow.png", (50, 100))) for _ in range(self.COINS)]
         self.score = 0
         self.hud_font = self.assets.font(28)
@@ -38,8 +38,13 @@ class GameplayScene(Scene):
 
     def random_point(self) -> tuple[int, int]:
         margin = 40
-        return (random.randint(self.bounds.left + margin, self.bounds.right - margin),
-                random.randint(self.bounds.top + margin, self.bounds.bottom - margin))
+        while True:
+            point = (random.randint(self.map.rect.left + margin, self.map.rect.right - margin),
+                random.randint(self.map.rect.top + margin, self.map.rect.bottom - margin))
+            rect = pg.Rect((0, 0), (50, 100))
+            rect.center = point
+            if not any(rect.colliderect(wall.rect) for wall in self.map.walls):
+                return point
 
     # --- жизненный цикл ------------------------------------------------------
     def on_enter(self) -> None:
@@ -62,12 +67,14 @@ class GameplayScene(Scene):
                 self.ammo_c -= 1
 
     def update(self, dt: float) -> None:
-        self.player.update(dt, self.input.vector(), self.map.rect)
+        aim = pg.Vector2(pg.mouse.get_pos() + self.camera.offset)
+        self.player.update(dt, self.input.vector(), self.map.rect, aim)
         self.camera.update(self.player.rect)
         self.weapon.update()
-        b_arrows.update(10, self.bounds)
-        self.map.update(self.camera_x, self.camera_y)
-
+        b_arrows.update(600*dt, self.map.rect)
+        # self.map.update(self.camera.apply(self.map))
+        # for sprite in self.camera.all_sprites:
+        #     sprite.rect.x, sprite.rect.y = camera.apply(sprite.rect)
         for coin in self.coins:
             if self.player.rect.colliderect(coin.rect):
                 random_point = self.random_point()
@@ -87,13 +94,13 @@ class GameplayScene(Scene):
 
     def draw(self, surface: pg.Surface) -> None:
         surface.fill(self.BACKGROUND)
+        self.map.draw(surface, self.camera)
         for coin in self.coins:
-            coin.draw(surface)
-        self.player.draw(surface)
-        self.camera.apply(self.player.rect)
-        self.weapon.draw(surface)
-        self.map.draw(surface)
-        b_arrows.draw(surface)
+            coin.draw(surface, self.camera)
+        self.player.draw(surface, self.camera)
+        # self.camera.apply(self.player.rect)
+        self.weapon.draw(surface, self.camera)
+        b_arrows.draw(surface, self.camera)
         self.draw_hud(surface)
 
 

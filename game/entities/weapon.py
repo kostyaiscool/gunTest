@@ -12,7 +12,7 @@ from game.entities.player import Player
 b_arrows = pg.sprite.Group()
 hg_bullets = pg.sprite.Group()
 class Weapon(pg.sprite.Sprite, ABC):
-    def __init__(self, image: pg.Surface, player: Player, ammo_image: Surface):
+    def __init__(self, image: pg.Surface, player: Player, ammo_image: Surface, map):
         super().__init__()
         self.original_image = image
         self.image = image
@@ -20,6 +20,7 @@ class Weapon(pg.sprite.Sprite, ABC):
         self.player = player
         self.pos = pg.Vector2((0, 0))
         self.ammo_image = ammo_image
+        self.map = map
 
     def update(self) -> None:
         x2 = self.player.pos.x + 25 * math.cos(self.player.angle)
@@ -33,18 +34,18 @@ class Weapon(pg.sprite.Sprite, ABC):
             center=(round(self.pos.x), round(self.pos.y))
         )
 
-    def draw(self, surface: pg.Surface) -> None:
-        surface.blit(self.image, self.rect)
+    def draw(self, surface: pg.Surface, camera) -> None:
+        surface.blit(self.image, camera.apply(self.rect))
 
     @abstractmethod
     def shoot(self):
         pass #необходимо реализовать выстрел
 class Bow(Weapon):
-    def __init__(self, image: pg.Surface, player: Player, ammo_image: Surface):
-        super().__init__(image, player, ammo_image)
+    def __init__(self, image: pg.Surface, player: Player, ammo_image: Surface, map):
+        super().__init__(image, player, ammo_image, map)
 
     def shoot(self):
-        new_arrow = Arrow(self.ammo_image, self.player)
+        new_arrow = Arrow(self.ammo_image, self.player, self.map)
         b_arrows.add(new_arrow)
         print(b_arrows)
 

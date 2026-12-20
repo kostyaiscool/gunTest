@@ -1,10 +1,11 @@
+import random
 from typing import Tuple
 
 import pygame as pg
 
 
 class Wall(pg.sprite.Sprite):
-    def __init__(self, x, y, width, height, color):
+    def __init__(self, x, y, width, height, color=(255, 255, 255)):
         super().__init__()
         self.image = pg.Surface((width, height), pg.SRCALPHA)
         self.image.fill(color)
@@ -35,50 +36,163 @@ class GameMap:
     def __init__(self):
         self.all_sprites = pg.sprite.Group()
         self.walls = pg.sprite.Group()
-        self.create_map()
+        self.create_map(seed=42)
+        print(f"Создано стен: {len(self.walls)}")
         self.rect = pg.Rect(
-            160,
-            64,
-            1520,
-            752
+            0,
+            0,
+            6000,
+            3000
         )
+        # self.walls.add
 
-    def create_map(self):
-        SCALE = 2
-        wall_data = [
-            (80, 32, 752, 8),
-            (80, 32, 8, 376),
-            (824, 32, 8, 376),
-            (80, 400, 752, 8),
-            (200, 40, 8, 152),
-            (376, 40, 8, 120),
-            (616, 40, 8, 152),
-            (88, 192, 192, 8),
-            (360, 192, 264, 8),
-            (624, 192, 200, 8),
-            (280, 200, 8, 80),
-            (280, 320, 8, 80),
-            (360, 232, 8, 168),
-            (368, 232, 224, 8),
-            (592, 232, 8, 168),
-            (624, 280, 8, 120),
-            (624, 280, 200, 8),
-        ]
-        for data in wall_data:
-            scaled_data = tuple(
-                value * SCALE for value in data
+    import random
+
+    def create_map(self, seed):
+        random.seed(seed)
+
+        WIDTH = 6000
+        HEIGHT = 3000
+        CELL = 100
+        THICKNESS = 8
+
+        COLS = WIDTH // CELL
+        ROWS = HEIGHT // CELL
+
+        visited = set()
+        passages = set()
+
+        def cell_id(x, y):
+            return y * COLS + x
+
+        # Генерация связного лабиринта
+        stack = [(0, 0)]
+        visited.add((0, 0))
+
+        while stack:
+            x, y = stack[-1]
+
+            neighbors = [
+                (x + dx, y + dy)
+                for dx, dy in [(0, -1), (0, 1), (-1, 0), (1, 0)]
+                if 0 <= x + dx < COLS
+                   and 0 <= y + dy < ROWS
+                   and (x + dx, y + dy) not in visited
+            ]
+
+            if not neighbors:
+                stack.pop()
+                continue
+
+            nx, ny = random.choice(neighbors)
+
+            passages.add(
+                tuple(sorted((cell_id(x, y), cell_id(nx, ny))))
             )
 
-            wall = Wall(*scaled_data, (255, 255, 255))
+            visited.add((nx, ny))
+            stack.append((nx, ny))
 
-            self.all_sprites.add(wall)
-            self.walls.add(wall)
+        # Добавляем дополнительные проходы,
+        # чтобы карта не выглядела слишком узким лабиринтом.
+        for y in range(ROWS):
+            for x in range(COLS):
+                current = cell_id(x, y)
 
-    def draw(self, screen):
-        self.all_sprites.draw(screen)
+                if x + 1 < COLS:
+                    other = cell_id(x + 1, y)
+                    if random.random() < 0.15:
+                        passages.add(tuple(sorted((current, other))))
+
+                if y + 1 < ROWS:
+                    other = cell_id(x, y + 1)
+                    if random.random() < 0.15:
+                        passages.add(tuple(sorted((current, other))))
+
+        vertical = {}
+        horizontal = {}
+
+        # Создание вертикальных стен
+        for y in range(ROWS):
+            for x in range(COLS - 1):
+                a = cell_id(x, y)
+                b = cell_id(x + 1, y)
+
+                if tuple(sorted((a, b))) not in passages:
+                    wall_x = (x + 1) * CELL - THICKNESS // 2
+                    vertical.setdefault(wall_x, []).append(y)
+
+        # Создание горизонтальных стен
+        for y in range(ROWS - 1):
+            for x in range(COLS):
+                a = cell_id(x, y)
+                b = cell_id(x, y + 1)
+
+                if tuple(sorted((a, b))) not in passages:
+                    wall_y = (y + 1) * CELL - THICKNESS // 2
+                    horizontal.setdefault(wall_y, []).append(x)
+
+        walls = pg.sprite.Group()
+
+        # Объединение соседних вертикальных стен
+        for x, segments in vertical.items():
+            segments.sort()
+
+            start = previous = segments[0]
+
+            for segment in segments[1:] + [None]:
+                if segment is not None and segment == previous + 1:
+                    previous = segment
+                    continue
+
+                walls.add(
+                    Wall(x, start * CELL, THICKNESS, (previous - start + 1) * CELL))
+
+                if segment is not None:
+                    start = previous = segment
+
+        # Объединение соседних горизонтальных стен
+        for y, segments in horizontal.items():
+            segments.sort()
+
+            start = previous = segments[0]
+
+            for segment in segments[1:] + [None]:
+                if segment is not None and segment == previous + 1:
+                    previous = segment
+                    continue
+
+                walls.add(Wall(
+                    start * CELL,
+                    y,
+                    (previous - start + 1) * CELL,
+                    THICKNESS
+                ))
+
+                if segment is not None:
+                    start = previous = segment
+
+        # Внешние границы карты
+        walls.add(
+            Wall(0, 0, WIDTH, THICKNESS),
+            Wall(0, HEIGHT - THICKNESS, WIDTH, THICKNESS),
+            Wall(0, 0, THICKNESS, HEIGHT),
+            Wall(WIDTH - THICKNESS, 0, THICKNESS, HEIGHT)
+        )
+
+        # return walls
+        self.walls.add(walls)
+        self.all_sprites.add(walls)
+
+
+    def draw(self, screen, camera):
+        # self.all_sprites.draw(screen)
+        for sprite in self.all_sprites:
+            screen.blit(sprite.image, camera.apply(sprite.rect))
+            # sprite.rect.x, sprite.rect.y = camera.apply(sprite.rect)
 
     def update(self, cam_x: int, cam_y: int):
         for wall in self.walls:
-            # print(wall)
+            print(wall)
             wall.rect.x = wall.x - cam_x
             wall.rect.y = wall.y - cam_y

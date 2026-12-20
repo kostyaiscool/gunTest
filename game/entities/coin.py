@@ -24,9 +24,5 @@ class Coin:
     def update(self, pos):
         self.rect.x = pos[0]
         self.rect.y = pos[1]
-    def draw(self, surface: pg.Surface) -> None:
-        # r = self.RADIUS + math.sin(self.phase) * 2
-        # pg.draw.circle(surface, (250, 200, 60), self.pos, r)
-        # pg.draw.circle(surface, (255, 235, 140), self.pos, r * 0.5)
-
-        surface.blit(self.image, self.rect)
+    def draw(self, surface: pg.Surface, camera) -> None:
+        surface.blit(self.image, camera.apply(self.rect))
